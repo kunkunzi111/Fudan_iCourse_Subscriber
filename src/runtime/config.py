@@ -31,10 +31,11 @@ MODEL_PROVIDERS: list[dict] = [
         "api_key_env": "DASHSCOPE_API_KEY",
         "base_url_env": "DASHSCOPE_BASE_URL",
         "default_base_url": "https://api-inference.modelscope.cn/v1/",
+        # Optional comma-separated override (GitHub Actions variable or local env).
+        "models_env": "MODELSCOPE_MODELS",
         "models": [
-            "deepseek-ai/DeepSeek-V4-Pro-0813",
-            "deepseek-ai/DeepSeek-V4.1-Flash"
-            
+            "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+            "Qwen/Qwen3.8-Flash-Next",
         ],
     },
     {
@@ -93,9 +94,17 @@ def resolve_model_providers() -> list[dict]:
         )
         if not base_url:
             continue
+        # Nonempty overrides replace defaults; unset/blank values keep defaults.
+        models_env = p.get("models_env")
+        override = os.environ.get(models_env, "") if models_env else ""
+        models = list(dict.fromkeys(m.strip() for m in override.split(",") if m.strip()))
+        if not models:
+            models = list(p["models"])
+        if not models:
+            continue
         if p["name"] in by_name:
             existing = by_name[p["name"]]
-            for m in p["models"]:
+            for m in models:
                 if m not in existing["models"]:
                     existing["models"].append(m)
             continue
@@ -103,7 +112,7 @@ def resolve_model_providers() -> list[dict]:
             "name": p["name"],
             "api_key": api_key,
             "base_url": base_url,
-            "models": list(p["models"]),
+            "models": models,
         }
         resolved.append(entry)
         by_name[p["name"]] = entry
